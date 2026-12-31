@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import {
   deleteStory,
-  getStories,
+  getMyStories,
   updateStory,
   type Story,
 } from "../services/storyService";
@@ -19,7 +19,7 @@ export default function MyStories() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    getStories()
+    getMyStories()
       .then(setStories)
       .catch((err: unknown) =>
         setError(err instanceof Error ? err.message : "Could not load stories"),

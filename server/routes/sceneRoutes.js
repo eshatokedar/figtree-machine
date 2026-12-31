@@ -1,13 +1,33 @@
 import express from "express";
 import Scene from "../models/Scene.js";
 import Story from "../models/Story.js";
+import {
+  authenticate,
+  optionalAuthenticate,
+} from "../middleware/authenticate.js";
 
 const router = express.Router();
 
-// Create a new scene
-router.post("/", async (req, res) => {
+function isOwner(story, user) {
+  return user && String(story.creator) === String(user._id);
+}
+
+function canReadStory(story, user) {
+  return story.status === "published" || isOwner(story, user);
+}
+
+function handleError(res, error, message) {
+  const badRequest =
+    error.name === "CastError" || error.name === "ValidationError";
+  res.status(badRequest ? 400 : 500).json({
+    message: badRequest ? "Invalid scene data" : message,
+    error: error.message,
+  });
+}
+
+router.post("/", authenticate, async (req, res) => {
   try {
-    const { storyId, title, content, isEnding } = req.body;
+    const { storyId, title, content, isEnding } = req.body || {};
 
     if (
       !storyId ||
@@ -24,13 +44,16 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ message: "isEnding must be a boolean" });
     }
 
-    const story = await Story.findById(storyId);
+    const story = await Story.findOne({
+      _id: storyId,
+      creator: req.user._id,
+    });
     if (!story) {
       return res.status(404).json({ message: "Story not found" });
     }
 
     const scene = await Scene.create({
-      storyId,
+      storyId: story._id,
       title: title.trim(),
       content: content.trim(),
       isEnding: isEnding === true,
@@ -46,36 +69,27 @@ router.post("/", async (req, res) => {
       scene,
     });
   } catch (error) {
-    res.status(
-      error.name === "CastError" || error.name === "ValidationError" ? 400 : 500,
-    ).json({
-      message:
-        error.name === "CastError"
-          ? "Invalid story ID"
-          : error.name === "ValidationError"
-            ? "Invalid scene data"
-            : "Failed to create scene",
-      error: error.message,
-    });
+    handleError(res, error, "Failed to create scene");
   }
 });
 
-router.put("/:id/choices", async (req, res) => {
+router.put("/:id/choices", authenticate, async (req, res) => {
   try {
-    const { choices } = req.body;
-
+    const { choices } = req.body || {};
     if (!Array.isArray(choices)) {
-      return res.status(400).json({
-        message: "Choices must be an array",
-      });
+      return res.status(400).json({ message: "Choices must be an array" });
     }
 
     const scene = await Scene.findById(req.params.id);
-
     if (!scene) {
-      return res.status(404).json({
-        message: "Scene not found",
-      });
+      return res.status(404).json({ message: "Scene not found" });
+    }
+    const story = await Story.findOne({
+      _id: scene.storyId,
+      creator: req.user._id,
+    });
+    if (!story) {
+      return res.status(404).json({ message: "Scene not found" });
     }
 
     for (const choice of choices) {
@@ -86,13 +100,13 @@ router.put("/:id/choices", async (req, res) => {
         typeof choice.nextSceneId !== "string" ||
         !choice.nextSceneId
       ) {
-        return res.status(400).json({ message: "Each choice needs text and a valid destination" });
+        return res
+          .status(400)
+          .json({ message: "Each choice needs text and a valid destination" });
       }
     }
 
-    const destinationIds = choices
-      .map((choice) => choice.nextSceneId)
-      .filter(Boolean);
+    const destinationIds = choices.map((choice) => choice.nextSceneId);
     if (destinationIds.length) {
       const destinations = await Scene.find({
         _id: { $in: destinationIds },
@@ -111,37 +125,27 @@ router.put("/:id/choices", async (req, res) => {
     }));
     await scene.save();
 
-    res.json({
-      message: "Choices updated successfully",
-      scene,
-    });
+    res.json({ message: "Choices updated successfully", scene });
   } catch (error) {
-    res.status(
-      error.name === "CastError" || error.name === "ValidationError" ? 400 : 500,
-    ).json({
-      message:
-        error.name === "CastError"
-          ? "Invalid scene or destination ID"
-          : error.name === "ValidationError"
-            ? "Invalid choices"
-            : "Failed to update choices",
-      error: error.message,
-    });
+    handleError(res, error, "Failed to update choices");
   }
 });
 
-router.put("/:id", async (req, res) => {
+router.put("/:id", authenticate, async (req, res) => {
   try {
-    const { title, content, isEnding } = req.body;
-
     const scene = await Scene.findById(req.params.id);
-
     if (!scene) {
-      return res.status(404).json({
-        message: "Scene not found",
-      });
+      return res.status(404).json({ message: "Scene not found" });
+    }
+    const story = await Story.findOne({
+      _id: scene.storyId,
+      creator: req.user._id,
+    });
+    if (!story) {
+      return res.status(404).json({ message: "Scene not found" });
     }
 
+    const { title, content, isEnding } = req.body || {};
     if (title !== undefined) {
       if (typeof title !== "string" || !title.trim()) {
         return res.status(400).json({ message: "Title must be a non-empty string" });
@@ -160,7 +164,6 @@ router.put("/:id", async (req, res) => {
       }
       scene.isEnding = isEnding;
     }
-
     if (
       title === undefined &&
       content === undefined &&
@@ -170,47 +173,39 @@ router.put("/:id", async (req, res) => {
     }
 
     await scene.save();
-
-    res.json({
-      message: "Scene updated successfully",
-      scene,
-    });
+    res.json({ message: "Scene updated successfully", scene });
   } catch (error) {
-    res.status(
-      error.name === "CastError" || error.name === "ValidationError" ? 400 : 500,
-    ).json({
-      message:
-        error.name === "CastError"
-          ? "Invalid scene ID"
-          : error.name === "ValidationError"
-            ? "Invalid scene data"
-            : "Failed to update scene",
-      error: error.message,
-    });
+    handleError(res, error, "Failed to update scene");
   }
 });
 
-// Get all scenes belonging to a story
-router.get("/story/:storyId", async (req, res) => {
+router.get("/story/:storyId", optionalAuthenticate, async (req, res) => {
   try {
-    const scenes = await Scene.find({
-      storyId: req.params.storyId,
-    }).sort({ createdAt: 1 });
+    const story = await Story.findById(req.params.storyId);
+    if (!story || !canReadStory(story, req.user)) {
+      return res.status(404).json({ message: "Story not found" });
+    }
 
+    const scenes = await Scene.find({ storyId: story._id }).sort({
+      createdAt: 1,
+    });
     res.json(scenes);
   } catch (error) {
-    res.status(error.name === "CastError" ? 400 : 500).json({
-      message: error.name === "CastError" ? "Invalid story ID" : "Failed to fetch scenes",
-      error: error.message,
-    });
+    handleError(res, error, "Failed to fetch scenes");
   }
 });
 
-// Delete a scene, its incoming choices, and reset the start scene if needed
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", authenticate, async (req, res) => {
   try {
     const scene = await Scene.findById(req.params.id);
     if (!scene) {
+      return res.status(404).json({ message: "Scene not found" });
+    }
+    const story = await Story.findOne({
+      _id: scene.storyId,
+      creator: req.user._id,
+    });
+    if (!story) {
       return res.status(404).json({ message: "Scene not found" });
     }
 
@@ -220,39 +215,33 @@ router.delete("/:id", async (req, res) => {
     );
     await scene.deleteOne();
 
-    const story = await Story.findById(scene.storyId);
-    if (story && String(story.startingSceneId) === String(scene._id)) {
-      const nextScene = await Scene.findOne({ storyId: scene.storyId }).sort({ createdAt: 1 });
+    if (String(story.startingSceneId) === String(scene._id)) {
+      const nextScene = await Scene.findOne({ storyId: scene.storyId }).sort({
+        createdAt: 1,
+      });
       story.startingSceneId = nextScene?._id || null;
       await story.save();
     }
 
     res.json({ message: "Scene deleted successfully" });
   } catch (error) {
-    res.status(error.name === "CastError" ? 400 : 500).json({
-      message: error.name === "CastError" ? "Invalid scene ID" : "Failed to delete scene",
-      error: error.message,
-    });
+    handleError(res, error, "Failed to delete scene");
   }
 });
 
-// Get one scene by ID
-router.get("/:id", async (req, res) => {
+router.get("/:id", optionalAuthenticate, async (req, res) => {
   try {
     const scene = await Scene.findById(req.params.id);
-
     if (!scene) {
-      return res.status(404).json({
-        message: "Scene not found",
-      });
+      return res.status(404).json({ message: "Scene not found" });
     }
-
+    const story = await Story.findById(scene.storyId);
+    if (!story || !canReadStory(story, req.user)) {
+      return res.status(404).json({ message: "Scene not found" });
+    }
     res.json(scene);
   } catch (error) {
-    res.status(error.name === "CastError" ? 400 : 500).json({
-      message: error.name === "CastError" ? "Invalid scene ID" : "Failed to fetch scene",
-      error: error.message,
-    });
+    handleError(res, error, "Failed to fetch scene");
   }
 });
 

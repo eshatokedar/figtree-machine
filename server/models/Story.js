@@ -2,6 +2,13 @@ import mongoose from "mongoose";
 
 const storySchema = new mongoose.Schema(
   {
+    creator: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
+
     title: {
       type: String,
       required: true,

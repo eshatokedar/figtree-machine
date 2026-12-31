@@ -33,6 +33,7 @@ export async function createScene(data: {
 }): Promise<{ message: string; scene: Scene }> {
   const response = await fetch(API_URL, {
     method: "POST",
+    credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
@@ -40,11 +41,15 @@ export async function createScene(data: {
 }
 
 export async function getScenes(storyId: string): Promise<Scene[]> {
-  return readResponse(await fetch(`${API_URL}/story/${storyId}`));
+  return readResponse(
+    await fetch(`${API_URL}/story/${storyId}`, { credentials: "include" }),
+  );
 }
 
 export async function getScene(sceneId: string): Promise<Scene> {
-  return readResponse(await fetch(`${API_URL}/${sceneId}`));
+  return readResponse(
+    await fetch(`${API_URL}/${sceneId}`, { credentials: "include" }),
+  );
 }
 
 export async function updateChoices(
@@ -53,6 +58,7 @@ export async function updateChoices(
 ): Promise<{ message: string; scene: Scene }> {
   const response = await fetch(`${API_URL}/${sceneId}/choices`, {
     method: "PUT",
+    credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ choices }),
   });
@@ -69,6 +75,7 @@ export async function updateScene(
 ): Promise<{ message: string; scene: Scene }> {
   const response = await fetch(`${API_URL}/${sceneId}`, {
     method: "PUT",
+    credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
@@ -76,5 +83,10 @@ export async function updateScene(
 }
 
 export async function deleteScene(sceneId: string): Promise<void> {
-  await readResponse(await fetch(`${API_URL}/${sceneId}`, { method: "DELETE" }));
+  await readResponse(
+    await fetch(`${API_URL}/${sceneId}`, {
+      method: "DELETE",
+      credentials: "include",
+    }),
+  );
 }

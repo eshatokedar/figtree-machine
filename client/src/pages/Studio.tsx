@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import { Plus, BookOpen, ArrowLeft, Trash2 } from "lucide-react";
-import { getStories, type Story } from "../services/storyService";
+import { getMyStories, type Story } from "../services/storyService";
 import {
   createScene,
   deleteScene,
@@ -30,7 +30,7 @@ export default function Studio() {
   useEffect(() => {
     async function loadStories() {
       try {
-        const data = await getStories();
+        const data = await getMyStories();
         setStories(data);
       } catch {
         setError("Could not load stories.");

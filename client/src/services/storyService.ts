@@ -28,6 +28,7 @@ export async function createStory(data: {
 }): Promise<{ message: string; story: Story }> {
   const response = await fetch(API_URL, {
     method: "POST",
+    credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
@@ -35,11 +36,19 @@ export async function createStory(data: {
 }
 
 export async function getStories(): Promise<Story[]> {
-  return readResponse(await fetch(API_URL));
+  return readResponse(await fetch(API_URL, { credentials: "include" }));
+}
+
+export async function getMyStories(): Promise<Story[]> {
+  return readResponse(
+    await fetch(`${API_URL}/mine`, { credentials: "include" }),
+  );
 }
 
 export async function getStory(storyId: string): Promise<Story> {
-  return readResponse(await fetch(`${API_URL}/${storyId}`));
+  return readResponse(
+    await fetch(`${API_URL}/${storyId}`, { credentials: "include" }),
+  );
 }
 
 export async function updateStory(
@@ -48,6 +57,7 @@ export async function updateStory(
 ): Promise<{ message: string; story: Story }> {
   const response = await fetch(`${API_URL}/${storyId}`, {
     method: "PUT",
+    credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
@@ -55,5 +65,10 @@ export async function updateStory(
 }
 
 export async function deleteStory(storyId: string): Promise<void> {
-  await readResponse(await fetch(`${API_URL}/${storyId}`, { method: "DELETE" }));
+  await readResponse(
+    await fetch(`${API_URL}/${storyId}`, {
+      method: "DELETE",
+      credentials: "include",
+    }),
+  );
 }

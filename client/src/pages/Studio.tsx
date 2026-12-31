@@ -11,6 +11,7 @@ import {
   updateScene,
   type Scene,
   type Choice,
+  type SceneStatus,
 } from "../services/sceneService";
 
 export default function Studio() {
@@ -22,6 +23,7 @@ export default function Studio() {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [isEnding, setIsEnding] = useState(false);
+  const [status, setStatus] = useState<SceneStatus>("draft");
   const [selectedScene, setSelectedScene] = useState<Scene | null>(null);
   const [choices, setChoices] = useState<Choice[]>([]);
   const [loading, setLoading] = useState(false);
@@ -69,6 +71,7 @@ export default function Studio() {
           title,
           content,
           isEnding,
+          status,
         });
       } else {
         await createScene({
@@ -76,6 +79,7 @@ export default function Studio() {
           title,
           content,
           isEnding,
+          status,
         });
       }
 
@@ -87,6 +91,7 @@ export default function Studio() {
       setContent("");
       setChoices([]);
       setIsEnding(false);
+      setStatus("draft");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save scene.");
     } finally {
@@ -107,6 +112,7 @@ export default function Studio() {
         setContent("");
         setChoices([]);
         setIsEnding(false);
+        setStatus("draft");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete scene.");
@@ -151,6 +157,7 @@ export default function Studio() {
               setContent("");
               setChoices([]);
               setIsEnding(false);
+              setStatus("draft");
             }}
             className="w-full max-w-xl bg-[#1b1b20] border border-white/10 rounded-lg p-3 outline-none"
           >
@@ -187,6 +194,7 @@ export default function Studio() {
                       setContent(scene.content);
                       setChoices(scene.choices || []);
                       setIsEnding(scene.isEnding);
+                      setStatus(scene.status);
                     }}
                     className={`w-full text-left border rounded-lg p-4 ${
                       selectedScene?._id === scene._id
@@ -200,6 +208,15 @@ export default function Studio() {
                     <h3>{scene.title}</h3>
                     <p className="text-xs text-gray-500 mt-2">
                       {scene.choices?.length || 0} choices
+                    </p>
+                    <p
+                      className={`text-xs uppercase mt-2 ${
+                        scene.status === "published"
+                          ? "text-emerald-400"
+                          : "text-amber-400"
+                      }`}
+                    >
+                      {scene.status}
                     </p>
                     {scene.isEnding && (
                       <p className="text-xs text-[#c6a56b] mt-2">Ending</p>
@@ -243,6 +260,7 @@ export default function Studio() {
                         setContent("");
                         setChoices([]);
                         setIsEnding(false);
+                        setStatus("draft");
                       }}
                       className="text-sm text-gray-400 hover:text-white"
                     >
@@ -286,6 +304,28 @@ export default function Studio() {
                     className="accent-[#c6a56b]"
                   />
                   This scene is an ending
+                </label>
+
+                <label className="block text-sm text-gray-300">
+                  Scene visibility
+                  <select
+                    value={status}
+                    onChange={(event) => {
+                      if (
+                        event.target.value === "draft" ||
+                        event.target.value === "published"
+                      ) {
+                        setStatus(event.target.value);
+                      }
+                    }}
+                    className="mt-2 w-full bg-[#101012] border border-white/10 rounded-lg p-3"
+                  >
+                    <option value="draft">Keep as draft</option>
+                    <option value="published">Publish scene</option>
+                  </select>
+                  <span className="block text-xs text-gray-500 mt-2">
+                    Draft scenes are visible only to you.
+                  </span>
                 </label>
 
                 {selectedScene && (

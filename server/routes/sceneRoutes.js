@@ -27,7 +27,7 @@ function handleError(res, error, message) {
 
 router.post("/", authenticate, async (req, res) => {
   try {
-    const { storyId, title, content, isEnding } = req.body || {};
+    const { storyId, title, content, isEnding, status } = req.body || {};
 
     if (
       !storyId ||
@@ -43,6 +43,11 @@ router.post("/", authenticate, async (req, res) => {
     if (isEnding !== undefined && typeof isEnding !== "boolean") {
       return res.status(400).json({ message: "isEnding must be a boolean" });
     }
+    if (status !== undefined && !["draft", "published"].includes(status)) {
+      return res
+        .status(400)
+        .json({ message: "Status must be draft or published" });
+    }
 
     const story = await Story.findOne({
       _id: storyId,
@@ -57,6 +62,7 @@ router.post("/", authenticate, async (req, res) => {
       title: title.trim(),
       content: content.trim(),
       isEnding: isEnding === true,
+      status: status || "draft",
     });
 
     if (!story.startingSceneId) {
@@ -145,7 +151,7 @@ router.put("/:id", authenticate, async (req, res) => {
       return res.status(404).json({ message: "Scene not found" });
     }
 
-    const { title, content, isEnding } = req.body || {};
+    const { title, content, isEnding, status } = req.body || {};
     if (title !== undefined) {
       if (typeof title !== "string" || !title.trim()) {
         return res.status(400).json({ message: "Title must be a non-empty string" });
@@ -164,10 +170,19 @@ router.put("/:id", authenticate, async (req, res) => {
       }
       scene.isEnding = isEnding;
     }
+    if (status !== undefined) {
+      if (!["draft", "published"].includes(status)) {
+        return res
+          .status(400)
+          .json({ message: "Status must be draft or published" });
+      }
+      scene.status = status;
+    }
     if (
       title === undefined &&
       content === undefined &&
-      isEnding === undefined
+      isEnding === undefined &&
+      status === undefined
     ) {
       return res.status(400).json({ message: "At least one scene field is required" });
     }
@@ -179,10 +194,114 @@ router.put("/:id", authenticate, async (req, res) => {
   }
 });
 
-router.get("/story/:storyId", optionalAuthenticate, async (req, res) => {
+router.get("/story/:storyId/start", optionalAuthenticate, async (req, res) => {
   try {
     const story = await Story.findById(req.params.storyId);
     if (!story || !canReadStory(story, req.user)) {
+      return res.status(404).json({ message: "Story not found" });
+    }
+
+    const sceneQuery = { storyId: story._id };
+    if (!isOwner(story, req.user)) sceneQuery.status = "published";
+    const startingScene = story.startingSceneId
+      ? await Scene.findOne({
+          ...sceneQuery,
+          _id: story.startingSceneId,
+        })
+      : null;
+    const scene =
+      startingScene || (await Scene.findOne(sceneQuery).sort({ createdAt: 1 }));
+
+    if (!scene) {
+      return res.json(null);
+    }
+    res.json(scene);
+  } catch (error) {
+    handleError(res, error, "Failed to fetch the starting scene");
+  }
+});
+
+router.get("/:sceneId/next", optionalAuthenticate, async (req, res) => {
+  try {
+    const scene = await Scene.findById(req.params.sceneId);
+    if (!scene) {
+      return res.status(404).json({ message: "Scene not found" });
+    }
+    if (scene.isEnding || scene.choices.length > 0) {
+      return res
+        .status(409)
+        .json({ message: "This scene must end or continue through a choice" });
+    }
+
+    const story = await Story.findById(scene.storyId);
+    const owner = story && isOwner(story, req.user);
+    if (
+      !story ||
+      !canReadStory(story, req.user) ||
+      (!owner && scene.status !== "published")
+    ) {
+      return res.status(404).json({ message: "Scene not found" });
+    }
+
+    const nextSceneQuery = {
+      storyId: story._id,
+      $or: [
+        { createdAt: { $gt: scene.createdAt } },
+        { createdAt: scene.createdAt, _id: { $gt: scene._id } },
+      ],
+    };
+    if (!owner) nextSceneQuery.status = "published";
+
+    const nextScene = await Scene.findOne(nextSceneQuery).sort({
+      createdAt: 1,
+      _id: 1,
+    });
+    res.json(nextScene);
+  } catch (error) {
+    handleError(res, error, "Failed to continue to the next scene");
+  }
+});
+
+router.get("/:sceneId/after/:previousSceneId", optionalAuthenticate, async (req, res) => {
+  try {
+    const [scene, previousScene] = await Promise.all([
+      Scene.findById(req.params.sceneId),
+      Scene.findById(req.params.previousSceneId),
+    ]);
+    if (
+      !scene ||
+      !previousScene ||
+      String(scene.storyId) !== String(previousScene.storyId) ||
+      !previousScene.choices.some(
+        (choice) => String(choice.nextSceneId) === String(scene._id),
+      )
+    ) {
+      return res.status(404).json({ message: "Scene is not a choice from that scene" });
+    }
+
+    const story = await Story.findById(scene.storyId);
+    if (
+      !story ||
+      !canReadStory(story, req.user) ||
+      (!isOwner(story, req.user) &&
+        (scene.status !== "published" || previousScene.status !== "published"))
+    ) {
+      return res.status(404).json({ message: "Scene not found" });
+    }
+
+    res.json(scene);
+  } catch (error) {
+    handleError(res, error, "Failed to follow scene choice");
+  }
+});
+
+router.get("/story/:storyId", authenticate, async (req, res) => {
+  try {
+    const story = await Story.findOne({
+      _id: req.params.storyId,
+      creator: req.user._id,
+    });
+    if (!story) {
       return res.status(404).json({ message: "Story not found" });
     }
 
@@ -229,14 +348,17 @@ router.delete("/:id", authenticate, async (req, res) => {
   }
 });
 
-router.get("/:id", optionalAuthenticate, async (req, res) => {
+router.get("/:id", authenticate, async (req, res) => {
   try {
     const scene = await Scene.findById(req.params.id);
     if (!scene) {
       return res.status(404).json({ message: "Scene not found" });
     }
-    const story = await Story.findById(scene.storyId);
-    if (!story || !canReadStory(story, req.user)) {
+    const story = await Story.findOne({
+      _id: scene.storyId,
+      creator: req.user._id,
+    });
+    if (!story) {
       return res.status(404).json({ message: "Scene not found" });
     }
     res.json(scene);

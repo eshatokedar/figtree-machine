@@ -19,6 +19,13 @@ const sceneSchema = new mongoose.Schema(
       required: true,
     },
 
+    status: {
+      type: String,
+      enum: ["draft", "published"],
+      default: "draft",
+      required: true,
+    },
+
     choices: [
       {
         text: {

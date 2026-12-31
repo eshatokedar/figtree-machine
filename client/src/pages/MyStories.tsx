@@ -60,6 +60,22 @@ export default function MyStories() {
     }
   }
 
+  async function handlePublishToggle(story: Story) {
+    const status = story.status === "published" ? "draft" : "published";
+    setSaving(true);
+    setError("");
+    try {
+      const result = await updateStory(story._id, { status });
+      setStories((current) =>
+        current.map((item) => (item._id === story._id ? result.story : item)),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update story");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleDelete(story: Story) {
     if (
       !window.confirm(
@@ -215,6 +231,18 @@ export default function MyStories() {
                     >
                       Open Studio
                     </Link>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => handlePublishToggle(story)}
+                      className="text-[#d0a77e] hover:text-white disabled:opacity-50"
+                    >
+                      {saving
+                        ? "Saving..."
+                        : story.status === "published"
+                          ? "Unpublish"
+                          : "Publish story"}
+                    </button>
                     <button
                       type="button"
                       onClick={() => startEditing(story)}

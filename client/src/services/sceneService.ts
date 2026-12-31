@@ -5,6 +5,17 @@ export interface Choice {
   nextSceneId: string | null;
 }
 
+export type SceneStatus = "draft" | "published";
+
+export class SceneRequestError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 export interface Scene {
   _id: string;
   storyId: string;
@@ -12,6 +23,7 @@ export interface Scene {
   content: string;
   choices: Choice[];
   isEnding: boolean;
+  status: SceneStatus;
   createdAt: string;
 }
 
@@ -20,7 +32,10 @@ async function readResponse<T>(response: Response): Promise<T> {
     const body = (await response.json().catch(() => null)) as
       | { message?: string }
       | null;
-    throw new Error(body?.message || "Scene request failed");
+    throw new SceneRequestError(
+      body?.message || "Scene request failed",
+      response.status,
+    );
   }
   return response.json() as Promise<T>;
 }
@@ -30,6 +45,7 @@ export async function createScene(data: {
   title: string;
   content: string;
   isEnding?: boolean;
+  status?: SceneStatus;
 }): Promise<{ message: string; scene: Scene }> {
   const response = await fetch(API_URL, {
     method: "POST",
@@ -46,9 +62,37 @@ export async function getScenes(storyId: string): Promise<Scene[]> {
   );
 }
 
+export async function getStartingScene(
+  storyId: string,
+): Promise<Scene | null> {
+  return readResponse(
+    await fetch(`${API_URL}/story/${storyId}/start`, {
+      credentials: "include",
+    }),
+  );
+}
+
+export async function getNextScene(sceneId: string): Promise<Scene | null> {
+  return readResponse(
+    await fetch(`${API_URL}/${sceneId}/next`, { credentials: "include" }),
+  );
+}
+
 export async function getScene(sceneId: string): Promise<Scene> {
   return readResponse(
     await fetch(`${API_URL}/${sceneId}`, { credentials: "include" }),
+  );
+}
+
+export async function getSceneAfterChoice(
+  sceneId: string,
+  previousSceneId: string,
+): Promise<Scene> {
+  return readResponse(
+    await fetch(
+      `${API_URL}/${sceneId}/after/${previousSceneId}`,
+      { credentials: "include" },
+    ),
   );
 }
 
@@ -71,6 +115,7 @@ export async function updateScene(
     title: string;
     content: string;
     isEnding: boolean;
+    status: SceneStatus;
   },
 ): Promise<{ message: string; scene: Scene }> {
   const response = await fetch(`${API_URL}/${sceneId}`, {

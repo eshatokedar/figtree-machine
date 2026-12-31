@@ -8,6 +8,7 @@ export interface Story {
   status: "draft" | "published";
   coverImage: string;
   startingSceneId: string | null;
+  creator?: string;
   createdAt: string;
 }
 

@@ -1,6 +1,8 @@
 import sceneRoutes from "./routes/sceneRoutes.js";
 import storyRoutes from "./routes/storyRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
+import Scene from "./models/Scene.js";
+import Story from "./models/Story.js";
 
 import dotenv from "dotenv";
 dotenv.config();
@@ -34,8 +36,21 @@ app.get("/", (req, res) => {
 });
 
 connect(process.env.MONGO_URI)
-  .then(() => {
+  .then(async () => {
     console.log("MongoDB connected");
+
+    const publishedStoryIds = await Story.find({ status: "published" }).distinct(
+      "_id",
+    );
+    // Preserve visibility for legacy scenes; scenes in old drafts stay private.
+    await Scene.updateMany(
+      { status: { $exists: false }, storyId: { $in: publishedStoryIds } },
+      { $set: { status: "published" } },
+    );
+    await Scene.updateMany(
+      { status: { $exists: false } },
+      { $set: { status: "draft" } },
+    );
 
     app.listen(process.env.PORT || 5000, () => {
       console.log("Server running on port 5000");

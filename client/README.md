@@ -1,75 +1,25 @@
-# React + TypeScript + Vite
+# The Story Machine
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The Story Machine is a React/Vite interactive-fiction app backed by an Express
+and MongoDB API. Create stories in the Studio, write and branch scenes, and read
+stories from the Discover library.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Install dependencies in both `client` and `server` with `npm install`.
+2. Configure `server/.env` with `MONGO_URI` and optionally `PORT` (defaults to
+   `5000`).
+3. Start the API with `npm run dev` from `server`.
+4. Start the website with `npm run dev` from `client` (Vite uses port `5173`).
 
-## React Compiler
+## Story and scene API
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- `POST /api/stories`, `GET /api/stories`, `GET /api/stories/:id`,
+  `PUT /api/stories/:id`, and `DELETE /api/stories/:id`
+- `POST /api/scenes`, `GET /api/scenes/story/:storyId`,
+  `GET /api/scenes/:id`, `PUT /api/scenes/:id`,
+  `PUT /api/scenes/:id/choices`, and `DELETE /api/scenes/:id`
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
-
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
+Deleting a story also deletes its scenes. The first scene created for a story
+becomes its starting scene; deleting that scene selects the earliest remaining
+scene. Branch destinations must refer to scenes in the same story.

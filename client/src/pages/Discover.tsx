@@ -1,5 +1,8 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import StoryCard from "../components/StoryCard";
+import { getStories, type Story } from "../services/storyService";
 
 const stories = [
   {
@@ -29,6 +32,19 @@ const stories = [
 ];
 
 export default function Discover() {
+  const [library, setLibrary] = useState<Story[]>([]);
+  const [libraryError, setLibraryError] = useState("");
+
+  useEffect(() => {
+    getStories()
+      .then(setLibrary)
+      .catch((err: unknown) =>
+        setLibraryError(
+          err instanceof Error ? err.message : "Could not load the library.",
+        ),
+      );
+  }, []);
+
   return (
     <main className="min-h-screen bg-[#101012] text-[#e8e3dc]">
       <Navbar />
@@ -49,12 +65,13 @@ export default function Discover() {
           yours.
         </p>
 
-        <button
-          className="mt-8 bg-[#b68a62] text-black px-7 py-3
+        <a
+          href="#library"
+          className="inline-block mt-8 bg-[#b68a62] text-black px-7 py-3
           text-sm font-semibold hover:bg-[#d0a77e] transition"
         >
           Explore stories
-        </button>
+        </a>
       </section>
 
       <section className="px-8 md:px-16 pb-20">
@@ -70,6 +87,56 @@ export default function Discover() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
           {stories.map((story) => (
             <StoryCard key={story.title} {...story} />
+          ))}
+        </div>
+      </section>
+
+      <section id="library" className="px-8 md:px-16 pb-20">
+        <div className="flex flex-wrap justify-between items-end gap-4 mb-8">
+          <div>
+            <p className="text-xs uppercase tracking-[0.25em] text-white/40">
+              From the studio
+            </p>
+            <h2 className="font-serif text-4xl mt-2">Story library</h2>
+          </div>
+          <Link
+            to="/studio/stories"
+            className="text-sm text-[#d0a77e] hover:text-white"
+          >
+            Manage your stories
+          </Link>
+        </div>
+
+        {libraryError && <p className="text-red-400">{libraryError}</p>}
+        {!libraryError && library.length === 0 && (
+          <p className="text-white/50">
+            No stories in the library yet.{" "}
+            <Link to="/studio/new" className="text-[#d0a77e]">
+              Create the first one.
+            </Link>
+          </p>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {library.map((story) => (
+            <article
+              key={story._id}
+              className="border border-white/10 bg-[#1c1b20] p-6 rounded-lg"
+            >
+              <p className="text-xs uppercase tracking-[0.2em] text-[#b68a62]">
+                {story.genre} · {story.status}
+              </p>
+              <h3 className="font-serif text-2xl mt-3">{story.title}</h3>
+              <p className="text-sm text-white/50 mt-3 line-clamp-3">
+                {story.description}
+              </p>
+              <Link
+                to={`/stories/${story._id}`}
+                className="inline-block mt-6 text-sm text-[#d0a77e] hover:text-white"
+              >
+                Open story →
+              </Link>
+            </article>
           ))}
         </div>
       </section>

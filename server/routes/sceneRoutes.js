@@ -32,6 +32,41 @@ router.post("/", async (req, res) => {
   }
 });
 
+
+router.put("/:id/choices", async (req, res) => {
+  try {
+    const { choices } = req.body;
+
+    if (!Array.isArray(choices)) {
+      return res.status(400).json({
+        message: "Choices must be an array",
+      });
+    }
+
+    const scene = await Scene.findById(req.params.id);
+
+    if (!scene) {
+      return res.status(404).json({
+        message: "Scene not found",
+      });
+    }
+
+    scene.choices = choices;
+    await scene.save();
+
+    res.json({
+      message: "Choices updated successfully",
+      scene,
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: "Failed to update choices",
+      error: error.message,
+    });
+  }
+});
+
+
 // Get all scenes belonging to a story
 router.get("/story/:storyId", async (req, res) => {
   try {

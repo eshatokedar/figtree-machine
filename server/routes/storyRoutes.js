@@ -1,5 +1,5 @@
-const express = require("express");
-const Story = require("../models/Story");
+import express from "express";
+import Story from "../models/Story.js";
 
 const router = express.Router();
 
@@ -43,4 +43,4 @@ router.get("/", async (req, res) => {
   }
 });
 
-module.exports = router;
+export default router;

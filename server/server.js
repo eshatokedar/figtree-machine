@@ -1,10 +1,12 @@
-require("dotenv").config();
+import sceneRoutes from "./routes/sceneRoutes.js";
+import storyRoutes from "./routes/storyRoutes.js";
 
-const express = require("express");
-const mongoose = require("mongoose");
-const cors = require("cors");
+import dotenv from "dotenv";
+dotenv.config();
 
-const storyRoutes = require("./routes/storyRoutes");
+import express, { json } from "express";
+import { connect } from "mongoose";
+import cors from "cors";
 
 const app = express();
 
@@ -14,16 +16,15 @@ app.use(
   }),
 );
 
-app.use(express.json());
+app.use(json());
 
 app.use("/api/stories", storyRoutes);
-
+app.use("/api/scenes", sceneRoutes);
 app.get("/", (req, res) => {
   res.send("Story Machine API is running");
 });
 
-mongoose
-  .connect(process.env.MONGO_URI)
+connect(process.env.MONGO_URI)
   .then(() => {
     console.log("MongoDB connected");
 

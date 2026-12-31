@@ -27,7 +27,14 @@ function handleError(res, error, message) {
 
 router.post("/", authenticate, async (req, res) => {
   try {
-    const { storyId, title, content, isEnding, status } = req.body || {};
+    const {
+      storyId,
+      title,
+      content,
+      backgroundImage,
+      isEnding,
+      status,
+    } = req.body || {};
 
     if (
       !storyId ||
@@ -42,6 +49,14 @@ router.post("/", authenticate, async (req, res) => {
     }
     if (isEnding !== undefined && typeof isEnding !== "boolean") {
       return res.status(400).json({ message: "isEnding must be a boolean" });
+    }
+    if (
+      backgroundImage !== undefined &&
+      typeof backgroundImage !== "string"
+    ) {
+      return res
+        .status(400)
+        .json({ message: "backgroundImage must be a string" });
     }
     if (status !== undefined && !["draft", "published"].includes(status)) {
       return res
@@ -61,6 +76,7 @@ router.post("/", authenticate, async (req, res) => {
       storyId: story._id,
       title: title.trim(),
       content: content.trim(),
+      backgroundImage: backgroundImage?.trim() || "",
       isEnding: isEnding === true,
       status: status || "draft",
     });
@@ -151,7 +167,8 @@ router.put("/:id", authenticate, async (req, res) => {
       return res.status(404).json({ message: "Scene not found" });
     }
 
-    const { title, content, isEnding, status } = req.body || {};
+    const { title, content, backgroundImage, isEnding, status } =
+      req.body || {};
     if (title !== undefined) {
       if (typeof title !== "string" || !title.trim()) {
         return res.status(400).json({ message: "Title must be a non-empty string" });
@@ -163,6 +180,14 @@ router.put("/:id", authenticate, async (req, res) => {
         return res.status(400).json({ message: "Content must be a non-empty string" });
       }
       scene.content = content.trim();
+    }
+    if (backgroundImage !== undefined) {
+      if (typeof backgroundImage !== "string") {
+        return res
+          .status(400)
+          .json({ message: "backgroundImage must be a string" });
+      }
+      scene.backgroundImage = backgroundImage.trim();
     }
     if (isEnding !== undefined) {
       if (typeof isEnding !== "boolean") {
@@ -181,6 +206,7 @@ router.put("/:id", authenticate, async (req, res) => {
     if (
       title === undefined &&
       content === undefined &&
+      backgroundImage === undefined &&
       isEnding === undefined &&
       status === undefined
     ) {

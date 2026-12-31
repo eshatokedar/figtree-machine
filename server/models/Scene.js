@@ -19,6 +19,12 @@ const sceneSchema = new mongoose.Schema(
       required: true,
     },
 
+    backgroundImage: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
     status: {
       type: String,
       enum: ["draft", "published"],

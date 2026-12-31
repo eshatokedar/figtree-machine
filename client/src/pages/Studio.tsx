@@ -22,6 +22,7 @@ export default function Studio() {
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
+  const [backgroundImage, setBackgroundImage] = useState("");
   const [isEnding, setIsEnding] = useState(false);
   const [status, setStatus] = useState<SceneStatus>("draft");
   const [selectedScene, setSelectedScene] = useState<Scene | null>(null);
@@ -70,6 +71,7 @@ export default function Studio() {
         await updateScene(selectedScene._id, {
           title,
           content,
+          backgroundImage,
           isEnding,
           status,
         });
@@ -78,6 +80,7 @@ export default function Studio() {
           storyId: selectedStory,
           title,
           content,
+          backgroundImage,
           isEnding,
           status,
         });
@@ -89,6 +92,7 @@ export default function Studio() {
       setSelectedScene(null);
       setTitle("");
       setContent("");
+      setBackgroundImage("");
       setChoices([]);
       setIsEnding(false);
       setStatus("draft");
@@ -110,6 +114,7 @@ export default function Studio() {
         setSelectedScene(null);
         setTitle("");
         setContent("");
+        setBackgroundImage("");
         setChoices([]);
         setIsEnding(false);
         setStatus("draft");
@@ -155,6 +160,7 @@ export default function Studio() {
               setSelectedScene(null);
               setTitle("");
               setContent("");
+              setBackgroundImage("");
               setChoices([]);
               setIsEnding(false);
               setStatus("draft");
@@ -192,6 +198,7 @@ export default function Studio() {
                       setSelectedScene(scene);
                       setTitle(scene.title);
                       setContent(scene.content);
+                      setBackgroundImage(scene.backgroundImage || "");
                       setChoices(scene.choices || []);
                       setIsEnding(scene.isEnding);
                       setStatus(scene.status);
@@ -258,6 +265,7 @@ export default function Studio() {
                         setSelectedScene(null);
                         setTitle("");
                         setContent("");
+                        setBackgroundImage("");
                         setChoices([]);
                         setIsEnding(false);
                         setStatus("draft");
@@ -294,6 +302,37 @@ export default function Studio() {
                     className="w-full bg-[#101012] border border-white/10 rounded-lg p-3 outline-none focus:border-[#c6a56b] resize-none"
                     required
                   />
+                </div>
+
+                <div>
+                  <label className="block text-sm mb-2">
+                    Scene background
+                  </label>
+                  <input
+                    type="url"
+                    value={backgroundImage}
+                    onChange={(event) =>
+                      setBackgroundImage(event.target.value)
+                    }
+                    placeholder="Paste an image URL..."
+                    className="w-full bg-[#101012] border border-white/10 rounded-lg p-3 outline-none focus:border-[#c6a56b]"
+                  />
+                  {backgroundImage && (
+                    <div className="mt-4">
+                      <p className="text-xs text-gray-500 mb-2">
+                        BACKGROUND PREVIEW
+                      </p>
+                      <img
+                        key={backgroundImage}
+                        src={backgroundImage}
+                        alt="Scene background preview"
+                        className="w-full h-48 object-cover rounded-lg border border-white/10"
+                        onError={(event) => {
+                          event.currentTarget.style.display = "none";
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <label className="flex items-center gap-3 text-sm text-gray-300">

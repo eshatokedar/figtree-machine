@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import Navbar from "../components/Navbar";
+import { ArrowLeft, List, X } from "lucide-react";
 import { useAuth } from "../context/useAuth";
 import {
   getSceneAfterChoice,
@@ -21,6 +21,7 @@ export default function StoryReader() {
   const [followingChoice, setFollowingChoice] = useState(false);
   const [error, setError] = useState("");
   const [choiceError, setChoiceError] = useState("");
+  const [isPathOpen, setIsPathOpen] = useState(false);
 
   useEffect(() => {
     if (!storyId) return;
@@ -53,10 +54,7 @@ export default function StoryReader() {
     setFollowingChoice(true);
     setChoiceError("");
     try {
-      const nextScene = await getSceneAfterChoice(
-        sceneId,
-        currentScene._id,
-      );
+      const nextScene = await getSceneAfterChoice(sceneId, currentScene._id);
       appendToPath(nextScene);
     } catch (err) {
       setChoiceError(
@@ -97,219 +95,272 @@ export default function StoryReader() {
 
   function appendToPath(scene: Scene) {
     const nextIndex = currentPathIndex + 1;
-    setPath((currentPath) => [
-      ...currentPath.slice(0, nextIndex),
-      scene,
-    ]);
+    setPath((currentPath) => [...currentPath.slice(0, nextIndex), scene]);
     setCurrentPathIndex(nextIndex);
   }
 
   return (
-    <main className="min-h-screen bg-[#101012] text-[#e8e3dc]">
-      <Navbar />
-      <section className="max-w-7xl mx-auto px-6 py-10 md:py-14">
-        <div className="flex flex-wrap justify-between items-center gap-4">
-          <Link to="/" className="text-sm text-white/50 hover:text-white">
-            ← Discover
-          </Link>
-          {isOwner && story && (
-            <Link
-              to={`/studio?story=${story._id}`}
-              className="text-sm text-[#d0a77e] hover:text-white"
-            >
-              Edit in Studio
-            </Link>
-          )}
-        </div>
+    <div className="relative min-h-screen w-full overflow-hidden bg-[#101012] text-[#e8e3dc]">
+      {currentScene?.backgroundImage && (
+        <img
+          key={currentScene._id}
+          src={currentScene.backgroundImage}
+          alt=""
+          aria-hidden="true"
+          className="fixed inset-0 z-0 h-full w-full object-cover"
+          onError={(event) => {
+            event.currentTarget.style.display = "none";
+          }}
+        />
+      )}
+      <div className="fixed inset-0 z-[1] bg-gradient-to-b from-black/40 via-black/20 to-black/80" />
 
-        {!storyId && <p className="mt-10 text-red-400">Story not found.</p>}
-        {loading && storyId && (
-          <p className="mt-10 text-white/50">Loading story...</p>
-        )}
-        {error && (
-          <p role="alert" className="mt-10 text-red-400">
-            {error}
-          </p>
-        )}
+      <header className="relative z-10 flex items-start justify-between gap-4 px-4 py-5 md:px-8">
+        <Link
+          to="/"
+          className="inline-flex shrink-0 items-center gap-2 text-sm text-white/80 hover:text-white"
+        >
+          <ArrowLeft size={18} />
+          <span className="hidden sm:inline">Exit story</span>
+        </Link>
 
-        {!loading && !error && story && (
-          <>
-            <header className="max-w-3xl mt-10 mb-10">
-              <p className="text-xs uppercase tracking-[0.3em] text-[#b68a62]">
+        <div className="min-w-0 text-center">
+          {story ? (
+            <>
+              <h1 className="truncate font-serif text-xl md:text-2xl">
+                {story.title}
+              </h1>
+              <p className="mt-1 text-xs uppercase tracking-[0.2em] text-white/60">
                 {story.genre}
                 {isOwner && ` · ${story.status}`}
               </p>
-              <h1 className="font-serif text-4xl md:text-5xl mt-3">
-                {story.title}
-              </h1>
-              <p className="text-white/50 mt-4 leading-7">
-                {story.description}
-              </p>
-            </header>
+            </>
+          ) : (
+            <h1 className="font-serif text-xl">Story Machine</h1>
+          )}
+        </div>
 
-            {!currentScene ? (
-              <div className="max-w-3xl border border-white/10 rounded-xl p-6">
-                <p className="text-white/60">
-                  {isOwner
-                    ? "This story has no scenes yet."
-                    : "No scenes have been published yet."}
+        <div className="flex shrink-0 items-center gap-2">
+          {isOwner && story && (
+            <Link
+              to={`/studio?story=${story._id}`}
+              className="hidden rounded-lg border border-white/20 px-3 py-2 text-sm text-white/80 hover:bg-white/10 sm:block"
+            >
+              Edit
+            </Link>
+          )}
+          {path.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setIsPathOpen(true)}
+              aria-label="Open visited scenes"
+              className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-black/25 px-3 py-2 text-sm text-white/80 hover:bg-white/10"
+            >
+              <List size={18} />
+              <span className="hidden sm:inline">Path</span>
+            </button>
+          )}
+        </div>
+      </header>
+
+      {!storyId && (
+        <p className="relative z-10 p-8 text-center text-red-300">
+          Story not found.
+        </p>
+      )}
+      {loading && storyId && (
+        <p className="relative z-10 p-8 text-center text-white/70">
+          Loading story...
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="relative z-10 p-8 text-center text-red-300">
+          {error}
+        </p>
+      )}
+
+      {!loading && !error && story && (
+        <main className="relative z-10 flex min-h-[calc(100vh-80px)] items-end justify-center p-4 pt-8 md:p-10">
+          {!currentScene ? (
+            <section className="mb-8 w-full max-w-3xl rounded-xl border border-white/15 bg-black/65 p-6 shadow-2xl backdrop-blur-md md:p-10">
+              <p className="text-white/80">
+                {isOwner
+                  ? "This story has no scenes yet."
+                  : "No scenes have been published yet."}
+              </p>
+              {isOwner && (
+                <Link
+                  to={`/studio?story=${story._id}`}
+                  className="mt-5 inline-block text-[#e2bd82] hover:text-white"
+                >
+                  Create the first scene
+                </Link>
+              )}
+            </section>
+          ) : (
+            <section className="mb-2 max-h-[calc(100vh-8rem)] w-full max-w-5xl overflow-y-auto rounded-xl border border-white/15 bg-black/65 p-5 shadow-2xl backdrop-blur-md md:mb-4 md:p-10">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs uppercase tracking-[0.25em] text-[#e2bd82]">
+                  Step {currentPathIndex + 1}
                 </p>
-                {isOwner && story && (
-                  <Link
-                    to={`/studio?story=${story._id}`}
-                    className="inline-block mt-5 text-[#d0a77e]"
-                  >
-                    Create the first scene
-                  </Link>
-                )}
-              </div>
-            ) : (
-              <div className="grid lg:grid-cols-[250px_minmax(0,1fr)] gap-8 items-start">
-                <aside className="lg:sticky lg:top-6 border border-white/10 bg-[#17171b] rounded-xl p-4">
-                  <div className="flex items-center justify-between px-2 mb-3">
-                    <h2 className="font-serif text-xl">Your path</h2>
-                    <span className="text-xs text-white/40">
-                      Step {currentPathIndex + 1}
+                <div className="flex items-center gap-3">
+                  {isOwner && currentScene.status === "draft" && (
+                    <span className="rounded-full border border-amber-300/30 px-3 py-1 text-xs uppercase tracking-wider text-amber-200">
+                      Draft preview
                     </span>
-                  </div>
-                  <nav aria-label="Visited scenes" className="space-y-1">
-                    {path.slice(0, currentPathIndex + 1).map((scene, index) => (
+                  )}
+                  {currentScene.isEnding && (
+                    <span className="rounded-full border border-[#d0a77e]/40 px-3 py-1 text-xs uppercase tracking-wider text-[#e2bd82]">
+                      Ending
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <h2 className="mt-4 font-serif text-2xl md:text-4xl">
+                {currentScene.title}
+              </h2>
+              <div className="mt-5 whitespace-pre-wrap leading-7 text-white/90 md:mt-7 md:leading-8">
+                {currentScene.content}
+              </div>
+
+              {(currentScene.choices || []).length > 0 ? (
+                <div className="mt-7 border-t border-white/15 pt-5 md:mt-9 md:pt-7">
+                  <h3 className="mb-4 text-xs uppercase tracking-[0.2em] text-white/55">
+                    Choose your next move
+                  </h3>
+                  <div className="space-y-3">
+                    {currentScene.choices.map((choice, index) => (
                       <button
-                        key={`${scene._id}-${index}`}
+                        key={`${choice.text}-${index}`}
                         type="button"
-                        aria-current={
-                          index === currentPathIndex ? "page" : undefined
-                        }
+                        disabled={followingChoice || !choice.nextSceneId}
                         onClick={() => {
-                          setCurrentPathIndex(index);
-                          setChoiceError("");
+                          if (choice.nextSceneId) {
+                            void followChoice(choice.nextSceneId);
+                          }
                         }}
-                        className={`w-full text-left rounded-lg px-3 py-3 transition ${
-                          index === currentPathIndex
-                            ? "bg-[#b68a62]/15 text-[#e4c18c]"
-                            : "text-white/60 hover:bg-white/5 hover:text-white"
-                        }`}
+                        className="group flex w-full items-center gap-4 rounded-lg border border-white/20 bg-white/5 px-4 py-4 text-left transition hover:border-[#d0a77e]/70 hover:bg-[#b68a62]/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#e2bd82] disabled:cursor-not-allowed disabled:opacity-50 md:px-5"
                       >
-                        <span className="block text-[11px] uppercase tracking-widest opacity-60">
-                          Step {String(index + 1).padStart(2, "0")}
-                          {isOwner && scene.status === "draft" && " · Draft"}
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#d0a77e]/50 text-xs text-[#e2bd82] group-hover:bg-[#d0a77e]/20">
+                          {String(index + 1).padStart(2, "0")}
                         </span>
-                        <span className="block mt-1">{scene.title}</span>
+                        <span>
+                          {choice.text}
+                          {!choice.nextSceneId && (
+                            <span className="mt-1 block text-xs text-white/45">
+                              This choice has no destination yet.
+                            </span>
+                          )}
+                        </span>
                       </button>
                     ))}
-                  </nav>
-                </aside>
-
-                <article className="min-w-0 border border-white/10 bg-[#1c1b20] rounded-xl p-6 md:p-10">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-xs uppercase tracking-[0.25em] text-[#b68a62]">
-                      Step {currentPathIndex + 1} · {story.genre}
-                    </p>
-                    <div className="flex items-center gap-3">
-                      {isOwner && currentScene.status === "draft" && (
-                        <span className="text-xs uppercase tracking-wider text-amber-300 border border-amber-300/30 rounded-full px-3 py-1">
-                          Draft preview
-                        </span>
-                      )}
-                      {currentScene.isEnding && (
-                        <span className="text-xs uppercase tracking-wider text-[#d0a77e] border border-[#d0a77e]/30 rounded-full px-3 py-1">
-                          Ending
-                        </span>
-                      )}
-                    </div>
                   </div>
+                </div>
+              ) : currentScene.isEnding ? (
+                <p className="mt-7 border-t border-white/15 pt-5 font-serif text-lg text-[#e2bd82]">
+                  The End
+                </p>
+              ) : (
+                <div className="mt-7 border-t border-white/15 pt-5">
+                  <button
+                    type="button"
+                    disabled={followingChoice}
+                    onClick={() => void continueToNextScene()}
+                    className="rounded-lg border border-[#d0a77e]/60 bg-[#b68a62]/20 px-5 py-3 text-sm text-white transition hover:bg-[#b68a62]/35 disabled:opacity-50"
+                  >
+                    {followingChoice ? "Loading..." : "Continue →"}
+                  </button>
+                </div>
+              )}
 
-                  <h2 className="font-serif text-3xl md:text-4xl mt-5">
-                    {currentScene.title}
-                  </h2>
-                  <div className="mt-8 whitespace-pre-wrap leading-8 text-white/80">
-                    {currentScene.content}
-                  </div>
+              {choiceError && (
+                <p role="alert" className="mt-4 text-sm text-amber-200">
+                  {choiceError}
+                </p>
+              )}
 
-                  {(currentScene.choices || []).length > 0 ? (
-                    <div className="mt-10 border-t border-white/10 pt-6">
-                      <h3 className="font-serif text-xl mb-4">
-                        What will you do?
-                      </h3>
-                      <div className="space-y-3">
-                        {currentScene.choices.map((choice, index) => (
-                          <button
-                            key={`${choice.text}-${index}`}
-                            type="button"
-                            disabled={followingChoice || !choice.nextSceneId}
-                            onClick={() => {
-                              if (choice.nextSceneId) {
-                                void followChoice(choice.nextSceneId);
-                              }
-                            }}
-                            className="block w-full text-left border border-[#b68a62]/40 rounded-lg px-5 py-4 hover:bg-[#b68a62]/10 disabled:opacity-50"
-                          >
-                            {choice.text}
-                            {!choice.nextSceneId && (
-                              <span className="block text-xs text-white/40 mt-1">
-                                This choice has no destination yet.
-                              </span>
-                            )}
-                          </button>
-                        ))}
-                      </div>
-                      {choiceError && (
-                        <p role="alert" className="text-sm text-amber-300 mt-4">
-                          {choiceError}
-                        </p>
-                      )}
-                    </div>
-                  ) : currentScene.isEnding ? (
-                    <p className="mt-10 border-t border-white/10 pt-6 text-[#d0a77e]">
-                      The End
-                    </p>
-                  ) : (
-                    <div className="mt-10 border-t border-white/10 pt-6">
-                      <p className="text-white/50 mb-4">
-                        Continue to the next scene.
-                      </p>
-                      <button
-                        type="button"
-                        disabled={followingChoice}
-                        onClick={() => void continueToNextScene()}
-                        className="bg-[#b68a62] text-black px-5 py-3 rounded hover:bg-[#d0a77e] disabled:opacity-50"
-                      >
-                        {followingChoice ? "Loading..." : "Next scene →"}
-                      </button>
-                      {choiceError && (
-                        <p role="alert" className="text-sm text-amber-300 mt-4">
-                          {choiceError}
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="flex items-center justify-between gap-4 mt-10 border-t border-white/10 pt-6">
-                    <button
-                      type="button"
-                      disabled={currentPathIndex <= 0}
-                      onClick={() => {
-                        setCurrentPathIndex((index) => index - 1);
-                        setChoiceError("");
-                      }}
-                      className="text-sm text-white/60 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed"
-                    >
-                      ← Previous scene
-                    </button>
-                    <span className="text-xs text-white/40">
-                      {currentScene.choices.length > 0
-                        ? "Continue by choosing a path"
-                        : currentScene.isEnding
-                          ? "End of this path"
-                          : "Continue in sequence"}
-                    </span>
-                  </div>
-                </article>
+              <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4">
+                <button
+                  type="button"
+                  disabled={currentPathIndex <= 0}
+                  onClick={() => {
+                    setCurrentPathIndex((index) => index - 1);
+                    setChoiceError("");
+                  }}
+                  className="text-sm text-white/70 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+                >
+                  ← Previous
+                </button>
+                <span className="text-xs text-white/45">
+                  {currentScene.choices.length > 0
+                    ? "Choose a path"
+                    : currentScene.isEnding
+                      ? "End of this path"
+                      : "Continue in sequence"}
+                </span>
               </div>
-            )}
-          </>
-        )}
-      </section>
-    </main>
+            </section>
+          )}
+        </main>
+      )}
+
+      {isPathOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm"
+          onClick={() => setIsPathOpen(false)}
+        >
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Visited scenes"
+            onClick={(event) => event.stopPropagation()}
+            className="absolute right-0 top-0 flex h-full w-full max-w-sm flex-col border-l border-white/15 bg-[#111115]/95 p-5 shadow-2xl backdrop-blur-xl"
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-4">
+              <div>
+                <h2 className="font-serif text-2xl">Your path</h2>
+                <p className="mt-1 text-xs text-white/45">
+                  Scenes you have reached
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPathOpen(false)}
+                aria-label="Close visited scenes"
+                className="rounded p-2 text-white/60 hover:bg-white/10 hover:text-white"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <nav aria-label="Visited scenes" className="mt-4 space-y-2 overflow-y-auto">
+              {path.slice(0, currentPathIndex + 1).map((scene, index) => (
+                <button
+                  key={`${scene._id}-${index}`}
+                  type="button"
+                  aria-current={index === currentPathIndex ? "page" : undefined}
+                  onClick={() => {
+                    setCurrentPathIndex(index);
+                    setChoiceError("");
+                    setIsPathOpen(false);
+                  }}
+                  className={`w-full rounded-lg border px-4 py-3 text-left transition ${
+                    index === currentPathIndex
+                      ? "border-[#d0a77e]/50 bg-[#b68a62]/15 text-[#e2bd82]"
+                      : "border-white/10 text-white/70 hover:bg-white/5 hover:text-white"
+                  }`}
+                >
+                  <span className="block text-[11px] uppercase tracking-widest opacity-60">
+                    Step {String(index + 1).padStart(2, "0")}
+                    {isOwner && scene.status === "draft" && " · Draft"}
+                  </span>
+                  <span className="mt-1 block">{scene.title}</span>
+                </button>
+              ))}
+            </nav>
+          </aside>
+        </div>
+      )}
+    </div>
   );
 }

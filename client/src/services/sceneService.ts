@@ -21,6 +21,7 @@ export interface Scene {
   storyId: string;
   title: string;
   content: string;
+  backgroundImage: string;
   choices: Choice[];
   isEnding: boolean;
   status: SceneStatus;
@@ -44,6 +45,7 @@ export async function createScene(data: {
   storyId: string;
   title: string;
   content: string;
+  backgroundImage?: string;
   isEnding?: boolean;
   status?: SceneStatus;
 }): Promise<{ message: string; scene: Scene }> {
@@ -114,6 +116,7 @@ export async function updateScene(
   data: {
     title: string;
     content: string;
+    backgroundImage?: string;
     isEnding: boolean;
     status: SceneStatus;
   },

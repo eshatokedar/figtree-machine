@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, List, X } from "lucide-react";
 import { useAuth } from "../context/useAuth";
+import type {
+  CharacterAppearance,
+} from "../services/characterService";
 import {
   getSceneAfterChoice,
   getNextScene,
@@ -48,6 +51,15 @@ export default function StoryReader() {
 
   const currentScene = path[currentPathIndex];
   const isOwner = Boolean(user && story?.creator === user._id);
+  const characterSprite = (appearance: CharacterAppearance) => {
+    if (typeof appearance.characterId === "string") return null;
+    const character = appearance.characterId;
+    return (
+      character.expressions[appearance.expression] ||
+      character.sprite ||
+      character.expressions.neutral
+    );
+  };
 
   async function followChoice(sceneId: string) {
     if (!currentScene) return;
@@ -181,6 +193,35 @@ export default function StoryReader() {
 
       {!loading && !error && story && (
         <main className="relative z-10 flex min-h-[calc(100vh-80px)] items-end justify-center p-4 pt-8 md:p-10">
+          {currentScene.characters?.length > 0 && (
+            <div
+              aria-label="Scene characters"
+              className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[65vh] overflow-hidden"
+            >
+              {currentScene.characters.map((appearance, index) => {
+                if (typeof appearance.characterId === "string") return null;
+                const character = appearance.characterId;
+                const sprite = characterSprite(appearance);
+                if (!sprite) return null;
+                const positionClass = {
+                  left: "left-[5%]",
+                  center: "left-1/2 -translate-x-1/2",
+                  right: "right-[5%]",
+                }[appearance.position];
+                return (
+                  <img
+                    key={`${character._id}-${index}`}
+                    src={sprite}
+                    alt={character.name}
+                    className={`absolute bottom-0 h-[60vh] max-h-[680px] max-w-[42vw] object-contain object-bottom drop-shadow-2xl ${positionClass}`}
+                    onError={(event) => {
+                      event.currentTarget.style.display = "none";
+                    }}
+                  />
+                );
+              })}
+            </div>
+          )}
           {!currentScene ? (
             <section className="mb-8 w-full max-w-3xl rounded-xl border border-white/15 bg-black/65 p-6 shadow-2xl backdrop-blur-md md:p-10">
               <p className="text-white/80">
@@ -198,7 +239,7 @@ export default function StoryReader() {
               )}
             </section>
           ) : (
-            <section className="mb-2 max-h-[calc(100vh-8rem)] w-full max-w-5xl overflow-y-auto rounded-xl border border-white/15 bg-black/65 p-5 shadow-2xl backdrop-blur-md md:mb-4 md:p-10">
+            <section className="relative z-10 mb-2 max-h-[calc(100vh-8rem)] w-full max-w-5xl overflow-y-auto rounded-xl border border-white/15 bg-black/65 p-5 shadow-2xl backdrop-blur-md md:mb-4 md:p-10">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs uppercase tracking-[0.25em] text-[#e2bd82]">
                   Step {currentPathIndex + 1}

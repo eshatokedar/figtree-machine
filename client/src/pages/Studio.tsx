@@ -1,8 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar";
+import CharacterManager from "../components/CharacterManager";
 import { Plus, BookOpen, ArrowLeft, Trash2 } from "lucide-react";
 import { getMyStories, type Story } from "../services/storyService";
+import type {
+  Character,
+  CharacterAppearance,
+  CharacterAppearanceInput,
+  CharacterExpression,
+  CharacterPosition,
+} from "../services/characterService";
 import {
   createScene,
   deleteScene,
@@ -14,8 +22,23 @@ import {
   type SceneStatus,
 } from "../services/sceneService";
 
+function getCharacterId(appearance: CharacterAppearance): string {
+  return typeof appearance.characterId === "string"
+    ? appearance.characterId
+    : appearance.characterId._id;
+}
+
+function isCharacterExpression(value: string): value is CharacterExpression {
+  return ["neutral", "happy", "sad", "angry", "surprised"].includes(value);
+}
+
+function isCharacterPosition(value: string): value is CharacterPosition {
+  return ["left", "center", "right"].includes(value);
+}
+
 export default function Studio() {
   const [stories, setStories] = useState<Story[]>([]);
+  const [characters, setCharacters] = useState<Character[]>([]);
   const [selectedStory, setSelectedStory] = useState(
     () => new URLSearchParams(window.location.search).get("story") || "",
   );
@@ -27,6 +50,9 @@ export default function Studio() {
   const [status, setStatus] = useState<SceneStatus>("draft");
   const [selectedScene, setSelectedScene] = useState<Scene | null>(null);
   const [choices, setChoices] = useState<Choice[]>([]);
+  const [sceneCharacters, setSceneCharacters] = useState<
+    CharacterAppearanceInput[]
+  >([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -72,6 +98,7 @@ export default function Studio() {
           title,
           content,
           backgroundImage,
+          characters: sceneCharacters,
           isEnding,
           status,
         });
@@ -81,6 +108,7 @@ export default function Studio() {
           title,
           content,
           backgroundImage,
+          characters: sceneCharacters,
           isEnding,
           status,
         });
@@ -93,6 +121,7 @@ export default function Studio() {
       setTitle("");
       setContent("");
       setBackgroundImage("");
+      setSceneCharacters([]);
       setChoices([]);
       setIsEnding(false);
       setStatus("draft");
@@ -115,6 +144,7 @@ export default function Studio() {
         setTitle("");
         setContent("");
         setBackgroundImage("");
+        setSceneCharacters([]);
         setChoices([]);
         setIsEnding(false);
         setStatus("draft");
@@ -157,10 +187,12 @@ export default function Studio() {
             onChange={(e) => {
               setSelectedStory(e.target.value);
               setScenes([]);
+              setCharacters([]);
               setSelectedScene(null);
               setTitle("");
               setContent("");
               setBackgroundImage("");
+              setSceneCharacters([]);
               setChoices([]);
               setIsEnding(false);
               setStatus("draft");
@@ -178,6 +210,29 @@ export default function Studio() {
         </div>
 
         {selectedStory && (
+          <>
+          <CharacterManager
+            storyId={selectedStory}
+            characters={characters}
+            onCharactersChange={setCharacters}
+            onCharacterDeleted={(characterId) => {
+              setSceneCharacters((current) =>
+                current.filter(
+                  (appearance) => appearance.characterId !== characterId,
+                ),
+              );
+              void getScenes(selectedStory)
+                .then(setScenes)
+                .catch((err: unknown) => {
+                  setError(
+                    err instanceof Error
+                      ? err.message
+                      : "Could not refresh scenes after deleting character.",
+                  );
+                });
+            }}
+          />
+
           <div className="grid md:grid-cols-[1fr_1.5fr] gap-10">
             {/* Scene list */}
             <section>
@@ -199,6 +254,13 @@ export default function Studio() {
                       setTitle(scene.title);
                       setContent(scene.content);
                       setBackgroundImage(scene.backgroundImage || "");
+                      setSceneCharacters(
+                        (scene.characters || []).map((appearance) => ({
+                          characterId: getCharacterId(appearance),
+                          expression: appearance.expression,
+                          position: appearance.position,
+                        })),
+                      );
                       setChoices(scene.choices || []);
                       setIsEnding(scene.isEnding);
                       setStatus(scene.status);
@@ -266,6 +328,7 @@ export default function Studio() {
                         setTitle("");
                         setContent("");
                         setBackgroundImage("");
+                        setSceneCharacters([]);
                         setChoices([]);
                         setIsEnding(false);
                         setStatus("draft");
@@ -331,6 +394,124 @@ export default function Studio() {
                           event.currentTarget.style.display = "none";
                         }}
                       />
+                    </div>
+                  )}
+                </div>
+
+                <div className="border-t border-white/10 pt-5">
+                  <h3 className="mb-3 font-serif text-lg">Scene characters</h3>
+                  {characters.length === 0 ? (
+                    <p className="text-sm text-gray-500">
+                      Add characters to this story before placing them in a scene.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {characters.map((character) => {
+                        const appearance = sceneCharacters.find(
+                          (item) => item.characterId === character._id,
+                        );
+                        return (
+                          <div
+                            key={character._id}
+                            className="rounded-lg border border-white/10 bg-[#101012] p-3"
+                          >
+                            <label className="flex items-center gap-3 text-sm">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(appearance)}
+                                onChange={(event) => {
+                                  setSceneCharacters((current) =>
+                                    event.target.checked
+                                      ? [
+                                          ...current,
+                                          {
+                                            characterId: character._id,
+                                            expression: "neutral",
+                                            position: "center",
+                                          },
+                                        ]
+                                      : current.filter(
+                                          (item) =>
+                                            item.characterId !== character._id,
+                                        ),
+                                  );
+                                }}
+                                className="accent-[#c6a56b]"
+                              />
+                              {character.name}
+                            </label>
+                            {appearance && (
+                              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                                <label className="text-xs text-gray-400">
+                                  Expression
+                                  <select
+                                    value={appearance.expression}
+                                    onChange={(event) => {
+                                      const expression = event.target.value;
+                                      if (isCharacterExpression(expression)) {
+                                        setSceneCharacters((current) =>
+                                          current.map((item) =>
+                                            item.characterId === character._id
+                                              ? { ...item, expression }
+                                              : item,
+                                          ),
+                                        );
+                                      }
+                                    }}
+                                    className="mt-2 w-full rounded-lg border border-white/10 bg-[#19191d] p-2 text-sm text-white"
+                                  >
+                                    <option value="neutral">Neutral</option>
+                                    <option value="happy">Happy</option>
+                                    <option value="sad">Sad</option>
+                                    <option value="angry">Angry</option>
+                                    <option value="surprised">Surprised</option>
+                                  </select>
+                                </label>
+                                <label className="text-xs text-gray-400">
+                                  Position
+                                  <select
+                                    value={appearance.position}
+                                    onChange={(event) => {
+                                      const position = event.target.value;
+                                      if (isCharacterPosition(position)) {
+                                        setSceneCharacters((current) =>
+                                          current.map((item) =>
+                                            item.characterId === character._id
+                                              ? { ...item, position }
+                                              : item,
+                                          ),
+                                        );
+                                      }
+                                    }}
+                                    className="mt-2 w-full rounded-lg border border-white/10 bg-[#19191d] p-2 text-sm text-white"
+                                  >
+                                    <option value="left">Left</option>
+                                    <option value="center">Center</option>
+                                    <option value="right">Right</option>
+                                  </select>
+                                </label>
+                                {(character.expressions?.[
+                                  appearance.expression
+                                ] ||
+                                  character.sprite) && (
+                                  <img
+                                    src={
+                                      character.expressions?.[
+                                        appearance.expression
+                                      ] || character.sprite
+                                    }
+                                    alt={`${character.name} ${appearance.expression} preview`}
+                                    className="col-span-full h-32 w-full rounded-lg bg-black/30 object-contain"
+                                    onError={(event) => {
+                                      event.currentTarget.style.display = "none";
+                                    }}
+                                  />
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -489,6 +670,7 @@ export default function Studio() {
               </form>
             </section>
           </div>
+          </>
         )}
       </main>
     </div>

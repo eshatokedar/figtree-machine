@@ -1,3 +1,8 @@
+import type {
+  CharacterAppearance,
+  CharacterAppearanceInput,
+} from "./characterService";
+
 const API_URL = "http://localhost:5000/api/scenes";
 
 export interface Choice {
@@ -22,6 +27,7 @@ export interface Scene {
   title: string;
   content: string;
   backgroundImage: string;
+  characters: CharacterAppearance[];
   choices: Choice[];
   isEnding: boolean;
   status: SceneStatus;
@@ -46,6 +52,7 @@ export async function createScene(data: {
   title: string;
   content: string;
   backgroundImage?: string;
+  characters?: CharacterAppearanceInput[];
   isEnding?: boolean;
   status?: SceneStatus;
 }): Promise<{ message: string; scene: Scene }> {
@@ -117,6 +124,7 @@ export async function updateScene(
     title: string;
     content: string;
     backgroundImage?: string;
+    characters?: CharacterAppearanceInput[];
     isEnding: boolean;
     status: SceneStatus;
   },

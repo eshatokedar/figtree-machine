@@ -1,12 +1,15 @@
 import express from "express";
 import Scene from "../models/Scene.js";
 import Story from "../models/Story.js";
+import Character from "../models/Character.js";
 import {
   authenticate,
   optionalAuthenticate,
 } from "../middleware/authenticate.js";
 
 const router = express.Router();
+const expressions = ["neutral", "happy", "sad", "angry", "surprised"];
+const positions = ["left", "center", "right"];
 
 function isOwner(story, user) {
   return user && String(story.creator) === String(user._id);
@@ -25,6 +28,46 @@ function handleError(res, error, message) {
   });
 }
 
+async function validateCharacters(characters, storyId) {
+  if (!Array.isArray(characters)) return false;
+  const characterIds = [];
+  for (const appearance of characters) {
+    if (
+      !appearance ||
+      typeof appearance.characterId !== "string" ||
+      !appearance.characterId ||
+      (appearance.expression !== undefined &&
+        !expressions.includes(appearance.expression)) ||
+      (appearance.position !== undefined &&
+        !positions.includes(appearance.position))
+    ) {
+      return false;
+    }
+    characterIds.push(appearance.characterId);
+  }
+  if (new Set(characterIds).size !== characterIds.length) return false;
+  if (characterIds.length === 0) return true;
+
+  const matchingCharacters = await Character.find({
+    _id: { $in: characterIds },
+    storyId,
+  }).select("_id");
+  return matchingCharacters.length === characterIds.length;
+}
+
+function normalizeCharacters(characters) {
+  return characters.map((appearance) => ({
+    characterId: appearance.characterId,
+    expression: appearance.expression || "neutral",
+    position: appearance.position || "center",
+  }));
+}
+
+async function populateCharacters(scene) {
+  if (scene) await scene.populate("characters.characterId");
+  return scene;
+}
+
 router.post("/", authenticate, async (req, res) => {
   try {
     const {
@@ -32,6 +75,7 @@ router.post("/", authenticate, async (req, res) => {
       title,
       content,
       backgroundImage,
+      characters,
       isEnding,
       status,
     } = req.body || {};
@@ -71,12 +115,22 @@ router.post("/", authenticate, async (req, res) => {
     if (!story) {
       return res.status(404).json({ message: "Story not found" });
     }
+    if (
+      characters !== undefined &&
+      !(await validateCharacters(characters, story._id))
+    ) {
+      return res.status(400).json({
+        message:
+          "Scene characters must be unique characters belonging to this story with valid expressions and positions",
+      });
+    }
 
     const scene = await Scene.create({
       storyId: story._id,
       title: title.trim(),
       content: content.trim(),
       backgroundImage: backgroundImage?.trim() || "",
+      characters: normalizeCharacters(characters || []),
       isEnding: isEnding === true,
       status: status || "draft",
     });
@@ -167,7 +221,7 @@ router.put("/:id", authenticate, async (req, res) => {
       return res.status(404).json({ message: "Scene not found" });
     }
 
-    const { title, content, backgroundImage, isEnding, status } =
+    const { title, content, backgroundImage, characters, isEnding, status } =
       req.body || {};
     if (title !== undefined) {
       if (typeof title !== "string" || !title.trim()) {
@@ -189,6 +243,15 @@ router.put("/:id", authenticate, async (req, res) => {
       }
       scene.backgroundImage = backgroundImage.trim();
     }
+    if (characters !== undefined) {
+      if (!(await validateCharacters(characters, scene.storyId))) {
+        return res.status(400).json({
+          message:
+            "Scene characters must be unique characters belonging to this story with valid expressions and positions",
+        });
+      }
+      scene.characters = normalizeCharacters(characters);
+    }
     if (isEnding !== undefined) {
       if (typeof isEnding !== "boolean") {
         return res.status(400).json({ message: "isEnding must be a boolean" });
@@ -207,6 +270,7 @@ router.put("/:id", authenticate, async (req, res) => {
       title === undefined &&
       content === undefined &&
       backgroundImage === undefined &&
+      characters === undefined &&
       isEnding === undefined &&
       status === undefined
     ) {
@@ -241,6 +305,7 @@ router.get("/story/:storyId/start", optionalAuthenticate, async (req, res) => {
     if (!scene) {
       return res.json(null);
     }
+    await populateCharacters(scene);
     res.json(scene);
   } catch (error) {
     handleError(res, error, "Failed to fetch the starting scene");
@@ -282,6 +347,7 @@ router.get("/:sceneId/next", optionalAuthenticate, async (req, res) => {
       createdAt: 1,
       _id: 1,
     });
+    await populateCharacters(nextScene);
     res.json(nextScene);
   } catch (error) {
     handleError(res, error, "Failed to continue to the next scene");
@@ -315,6 +381,7 @@ router.get("/:sceneId/after/:previousSceneId", optionalAuthenticate, async (req,
       return res.status(404).json({ message: "Scene not found" });
     }
 
+    await populateCharacters(scene);
     res.json(scene);
   } catch (error) {
     handleError(res, error, "Failed to follow scene choice");

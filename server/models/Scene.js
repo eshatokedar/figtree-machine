@@ -25,6 +25,26 @@ const sceneSchema = new mongoose.Schema(
       trim: true,
     },
 
+    characters: [
+      {
+        characterId: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "Character",
+          required: true,
+        },
+        expression: {
+          type: String,
+          enum: ["neutral", "happy", "sad", "angry", "surprised"],
+          default: "neutral",
+        },
+        position: {
+          type: String,
+          enum: ["left", "center", "right"],
+          default: "center",
+        },
+      },
+    ],
+
     status: {
       type: String,
       enum: ["draft", "published"],

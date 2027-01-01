@@ -1,6 +1,7 @@
 import express from "express";
 import Story from "../models/Story.js";
 import Scene from "../models/Scene.js";
+import Character from "../models/Character.js";
 import {
   authenticate,
   optionalAuthenticate,
@@ -147,6 +148,7 @@ router.delete("/:id", authenticate, async (req, res) => {
     }
 
     await Scene.deleteMany({ storyId: story._id });
+    await Character.deleteMany({ storyId: story._id });
     await story.deleteOne();
     res.json({ message: "Story deleted successfully" });
   } catch (error) {

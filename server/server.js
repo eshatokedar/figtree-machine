@@ -1,6 +1,7 @@
 import sceneRoutes from "./routes/sceneRoutes.js";
 import storyRoutes from "./routes/storyRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
+import characterRoutes from "./routes/characterRoutes.js";
 import Scene from "./models/Scene.js";
 import Story from "./models/Story.js";
 
@@ -31,6 +32,7 @@ app.use(cookieParser());
 app.use("/api/auth", authRoutes);
 app.use("/api/stories", storyRoutes);
 app.use("/api/scenes", sceneRoutes);
+app.use("/api/characters", characterRoutes);
 app.get("/", (req, res) => {
   res.send("Story Machine API is running");
 });
